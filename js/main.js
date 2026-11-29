@@ -1,4 +1,7 @@
 /* === script === */
+/* Sort time: admin edit pe updatedAt set hota hai => edited movie top par aati hai.
+   addedAt (NEW badge / Today stats) change nahi hota. */
+function cvSortTs(m){ var a = (m && m.addedAt) || 0, u = (m && m.updatedAt) || 0; return u > a ? u : a; }
 document.documentElement.style.background='#141414';
 document.documentElement.style.color='#e5e5e5';
 try{document.body.classList.add('cv-booting');}catch(e){}
@@ -1460,7 +1463,7 @@ function cvFetchByIndex(field, value, cb) {
         item._key = child.key;
         items.push(item);
       });
-      items.sort(function(a, b) { return (b.addedAt || 0) - (a.addedAt || 0); });
+      items.sort(function(a, b) { return cvSortTs(b) - cvSortTs(a); });
     }
     cvCategoryCache[cacheKey] = items;
     cb(items);
@@ -1757,7 +1760,7 @@ function loadMoviesFirstPage() {
   // Try cache first for instant render
   idbGetAll(function(cached) {
     if (cached && cached.length > 0) {
-      allData = cached.sort(function(a,b){ return (b.addedAt||0)-(a.addedAt||0); });
+      allData = cached.sort(function(a,b){ return cvSortTs(b)-cvSortTs(a); });
       renderGrid();
       buildTrending();
       buildTsSlider();
@@ -1801,7 +1804,7 @@ function cvBulkLoadAllMovies() {
     });
     // Newest first (push keys chronological)
     items.sort(function(a, b) {
-      var ta = a.addedAt || 0, tb = b.addedAt || 0;
+      var ta = cvSortTs(a), tb = cvSortTs(b);
       if (tb !== ta) return tb - ta;
       return (a._key < b._key) ? 1 : -1;
     });
@@ -2033,7 +2036,7 @@ function _cvDebouncedRefresh(forceHomeTop) {
   clearTimeout(_cvRenderDebounce);
   _cvRenderDebounce = setTimeout(function() {
     // Re-sort by addedAt before saving/rendering
-    allData.sort(function(a, b) { return (b.addedAt || 0) - (a.addedAt || 0); });
+    allData.sort(function(a, b) { return cvSortTs(b) - cvSortTs(a); });
     try { if (typeof idbSaveAll === 'function') idbSaveAll(allData); } catch (eIdb) {}
     // Nayi movie aayi ho to Home page 1 refresh (top pe NEW)
     var resetPage = false;
@@ -3492,7 +3495,7 @@ function cvMotdAutoPickAndShow() {
 
   var byNew = list.filter(nonAdult);
   byNew.sort(function(a, b) {
-    var ta = a.addedAt || 0, tb = b.addedAt || 0;
+    var ta = cvSortTs(a), tb = cvSortTs(b);
     if (tb !== ta) return tb - ta;
     var ya = parseInt(a.year, 10) || 0, yb = parseInt(b.year, 10) || 0;
     return yb - ya;
@@ -4671,13 +4674,13 @@ function cvBuildFilteredList() {
       var sa = cvSearchScore(a, q);
       var sb = cvSearchScore(b, q);
       if (sb !== sa) return sb - sa;
-      return ((b.addedAt || 0) - (a.addedAt || 0));
+      return (cvSortTs(b) - cvSortTs(a));
     });
   } else if (selCat === 'all') {
     // HOME: hamesha NEWEST pehle (addedAt). Mix interleave hata diya —
     // warna nayi uploads top pe nahi dikhti thin.
     cvFilteredList.sort(function(a, b) {
-      var ta = a.addedAt || 0, tb = b.addedAt || 0;
+      var ta = cvSortTs(a), tb = cvSortTs(b);
       if (tb !== ta) return tb - ta;
       // Firebase push key chronological fallback
       return String(b._key || '').localeCompare(String(a._key || ''));
@@ -4730,11 +4733,11 @@ function cvInterleaveByCategory(list) {
   }
   if (!order.length) {
     return list.filter(function(m) { return family(normCat(m)) !== 'adult'; })
-      .sort(function(a, b) { return (b.addedAt || 0) - (a.addedAt || 0); });
+      .sort(function(a, b) { return cvSortTs(b) - cvSortTs(a); });
   }
   order.forEach(function(c) {
     groups[c].sort(function(a, b) {
-      var ta = a.addedAt || 0, tb = b.addedAt || 0;
+      var ta = cvSortTs(a), tb = cvSortTs(b);
       if (tb !== ta) return tb - ta;
       return String(b._key || '') < String(a._key || '') ? 1 : -1;
     });
@@ -4757,7 +4760,7 @@ function cvInterleaveByCategory(list) {
   var byNew = list.filter(function(m) {
     return family(normCat(m)) !== 'adult';
   }).slice().sort(function(a, b) {
-    var ta = a.addedAt || 0, tb = b.addedAt || 0;
+    var ta = cvSortTs(a), tb = cvSortTs(b);
     // Firebase push key fallback (newer key = later in time roughly)
     if (!ta && a._key) ta = 0;
     if (!tb && b._key) tb = 0;
