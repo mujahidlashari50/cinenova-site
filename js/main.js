@@ -8020,6 +8020,7 @@ function cvStartOnlinePing() {
       var g = window._cvGeo || {};
       db.ref('analytics/online/' + _cvSessionId).update({
         ts: Date.now(),
+        v: 2,
         page: window._cvModalOpenKey ? 'movie' : 'home',
         key: window._cvModalOpenKey || null,
         title: window._cvModalOpenKey ? (window._cvCurrentTitle || null) : null,
