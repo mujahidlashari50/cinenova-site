@@ -6351,6 +6351,13 @@ function cnGoToDownloadWorker(movieKey, quality, season, episode) {
   if (!movieKey) return;
   cnRequireSub('download', function() {
     try { cvIncUserStat('downloads'); } catch (e) {}
+    // Har download raaste ka analytics (dlLink / popup / episode) — popup pehle track kar chuka ho to dobara nahi
+    try {
+      var _t = window._cvDlTrack;
+      if (!(_t && _t.k === movieKey && Date.now() - _t.t < 5000)) {
+        cvTrackDownload(quality || 'auto', movieKey, (window._cvCurrentKey === movieKey ? window._cvCurrentTitle : '') || '');
+      }
+    } catch (eT) {}
     cnBumpDownloadCount(movieKey);
     var params = new URLSearchParams();
     params.set('id', movieKey);
@@ -6551,10 +6558,11 @@ function openDlPopup() {
 
 
 // ── Download tracking (analytics only) ──
-function cvTrackDownload(quality) {
+function cvTrackDownload(quality, keyOv, titleOv) {
   try {
-    var key   = window._cvCurrentKey   || null;
-    var title = window._cvCurrentTitle || '';
+    var key   = keyOv   || window._cvCurrentKey   || null;
+    var title = titleOv || window._cvCurrentTitle || '';
+    window._cvDlTrack = { k: key, t: Date.now() };
     if (!key) return;
     // Normalize quality key: "480p" -> "480p", "4K" -> "4k"
     var qKey = quality.toLowerCase().replace(/\s/g,'');
@@ -8018,6 +8026,9 @@ function cvStartOnlinePing() {
         device: (typeof cvGetDevice === 'function') ? cvGetDevice() : null,
         country: g.country || null,
         city: g.city || null
+      }).catch(function() {
+        // Rules extra fields reject karein to purana simple ping chalta rahe
+        try { db.ref('analytics/online/' + _cvSessionId).set({ ts: Date.now() }); } catch (e2) {}
       });
     } catch(e) {}
   }
