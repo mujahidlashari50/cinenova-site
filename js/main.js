@@ -5161,6 +5161,7 @@ function openModal(key) {
 
   // Global current movie store (analytics ke liye)
   window._cvCurrentKey   = key;
+  window._cvModalOpenKey = key;
   window._cvCurrentTitle = m.title || '';
   window._cvCurrentThumb = m.thumbnail || '';
 
@@ -5489,6 +5490,7 @@ function openModal(key) {
 }
 
 function closeModal() {
+  window._cvModalOpenKey = null;
   // Restore list URL (home OR category) — never force blank home if user was in a category
   try {
     if (location.pathname.indexOf('/movie/') === 0 || /(^|[?&])m=/.test(location.search || '')) {
@@ -6004,6 +6006,7 @@ function cvFetchUserSub(uid, cb) {
 function cnGatedPlayVideo(url, title) {
   cnRequireSub('watch', function() {
     try { cvIncUserStat('watches'); } catch (e) {}
+    try { cvTrackWatch(window._cvCurrentKey); } catch (e) {}
     if (typeof playVideo === 'function') playVideo(url, title);
   });
 }
@@ -6492,13 +6495,15 @@ function cnGoToWatchWorker(movieKey, quality) {
   if (!movieKey) return;
   cnRequireSub('watch', function() {
     try { cvIncUserStat('watches'); } catch (e) {}
+    try { cvTrackWatch(movieKey); } catch (e) {}
     try {
       cvCaptureListUrl();
       sessionStorage.setItem('cv_return_from_player', '1');
       sessionStorage.setItem('cv_return_movie', movieKey);
       if (cvLastListUrl) sessionStorage.setItem('cv_list_url', cvLastListUrl);
     } catch (e2) {}
-    window.location.href = cnPlayGoUrl(movieKey, quality || '720p', '', '');
+    // 200ms: tracking write page change se pehle nikal jaye
+    setTimeout(function() { window.location.href = cnPlayGoUrl(movieKey, quality || '720p', '', ''); }, 200);
   });
 }
 
@@ -6506,13 +6511,14 @@ function cnGoToWatchWorkerEp(movieKey, season, episode, quality) {
   if (!movieKey) return;
   cnRequireSub('watch', function() {
     try { cvIncUserStat('watches'); } catch (e) {}
+    try { cvTrackWatch(movieKey); } catch (e) {}
     try {
       cvCaptureListUrl();
       sessionStorage.setItem('cv_return_from_player', '1');
       sessionStorage.setItem('cv_return_movie', movieKey);
       if (cvLastListUrl) sessionStorage.setItem('cv_list_url', cvLastListUrl);
     } catch (e2) {}
-    window.location.href = cnPlayGoUrl(movieKey, quality || '720p', season || '', episode || '');
+    setTimeout(function() { window.location.href = cnPlayGoUrl(movieKey, quality || '720p', season || '', episode || ''); }, 200);
   });
 }
 
@@ -6556,7 +6562,41 @@ function cvTrackDownload(quality) {
     db.ref('analytics/downloads/' + key + '/title').once('value', function(s){
       if (!s.val()) db.ref('analytics/downloads/' + key + '/title').set(title);
     });
+    // Admin Live Activity: aakhri download time + abhi kaun download kar raha hai
+    db.ref('analytics/downloads/' + key + '/lastDl').set(Date.now());
+    window._cvDlAt = Date.now();
+    cvPresenceMerge({ dlAt: Date.now(), dlKey: key, dlTitle: title || null, dlQ: qKey });
   } catch(e) {}
+}
+
+// ── Presence record update (analytics/online/<session>) ──
+function cvPresenceMerge(obj) {
+  try {
+    if (typeof db === 'undefined' || !db || typeof _cvSessionId === 'undefined') return;
+    db.ref('analytics/online/' + _cvSessionId).update(obj);
+  } catch (e) {}
+}
+
+// ── Online Watch tracking (Watch Now click) — admin Live Activity panel ──
+function cvTrackWatch(key) {
+  try {
+    if (!key || typeof db === 'undefined' || !db) return;
+    var title = (window._cvCurrentKey === key ? window._cvCurrentTitle : '') || '';
+    var base = 'analytics/downloads/' + key;
+    var SV = (window.firebase && firebase.database && firebase.database.ServerValue) || null;
+    if (SV && typeof SV.increment === 'function') {
+      db.ref(base + '/watch').set(SV.increment(1));   // single write — page change se pehle bhi pohanch jata hai
+    } else {
+      db.ref(base + '/watch').transaction(function(c){ return (c||0)+1; });
+    }
+    db.ref(base + '/lastWatch').set(Date.now());
+    db.ref(base + '/title').once('value', function(s){
+      if (!s.val() && title) db.ref(base + '/title').set(title);
+    });
+    window._cvWatchAt = Date.now();
+    cvPresenceMerge({ watchAt: Date.now(), watchKey: key, watchTitle: title || null });
+    if (typeof cvTrackEvent === 'function') cvTrackEvent('watch_click', { movie_id: key });
+  } catch (e) {}
 }
 
 function closeDlPopup() {
@@ -7926,7 +7966,10 @@ function cvLogAnalyticsVisit(movieKey, todayDate) {
   // Ab ipwho.is primary hai (zyada reliable free tier, HTTPS, no key) aur
   // agar wo bhi fail ho to geojs.io fallback — dono fail hon to bhi visit
   // (Unknown location ke sath) save ho jati hai, kabhi block nahi hoti.
-  function _cvSaveVisit() { try { db.ref('analytics/visits').push(visitData); } catch(e) {} }
+  function _cvSaveVisit() {
+    try { window._cvGeo = { country: visitData.country, city: visitData.city }; } catch(e0) {}
+    try { db.ref('analytics/visits').push(visitData); } catch(e) {}
+  }
   try {
     fetch('https://ipwho.is/')
       .then(function(r) { return r.json(); })
@@ -7965,7 +8008,18 @@ var _cvPingTimer = null;
 function cvStartOnlinePing() {
   if (_cvPingTimer) return; // Already running
   function doPing() {
-    try { db.ref('analytics/online/' + _cvSessionId).set({ ts: Date.now() }); } catch(e) {}
+    try {
+      var g = window._cvGeo || {};
+      db.ref('analytics/online/' + _cvSessionId).update({
+        ts: Date.now(),
+        page: window._cvModalOpenKey ? 'movie' : 'home',
+        key: window._cvModalOpenKey || null,
+        title: window._cvModalOpenKey ? (window._cvCurrentTitle || null) : null,
+        device: (typeof cvGetDevice === 'function') ? cvGetDevice() : null,
+        country: g.country || null,
+        city: g.city || null
+      });
+    } catch(e) {}
   }
   doPing();
   _cvPingTimer = setInterval(doPing, 30000);
@@ -7976,7 +8030,10 @@ function cvStartOnlinePing() {
   // page on back button. `pagehide` does the same cleanup job without
   // blocking bfcache.
   window.addEventListener('pagehide', function() {
-    try { db.ref('analytics/online/' + _cvSessionId).remove(); } catch(e) {}
+    var _n = Date.now();
+    var keepRec = (window._cvWatchAt && _n - window._cvWatchAt < 900000) || (window._cvDlAt && _n - window._cvDlAt < 300000);
+    // Watch/Download ke baad page badal jata hai — record rakho taake admin ko "abhi kaun dekh raha hai" dikhe (admin panel khud purana saaf karta hai)
+    if (!keepRec) { try { db.ref('analytics/online/' + _cvSessionId).remove(); } catch(e) {} }
   });
 }
 
