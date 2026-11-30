@@ -9608,5 +9608,171 @@ function boot() {
   setTimeout(boot, 2500);
 })();
 
+/* ═══════════════════════════════════════════════════════════════
+   CineNova — FULL VISITOR ACTIVITY TRACKER
+   Is poore code ko main.js ke BILKUL END me paste karein (purane code
+   me kuch change nahi karna). Ye existing functions ko wrap karta hai.
+   Panel ke "Abhi Kon Kya Kar Raha Hai" + "Live Activity Feed" me dikhega.
+   ═══════════════════════════════════════════════════════════════ */
+(function () {
+  var SESS_CAP = 150;          // ek visitor ke max feed events (spam se bachao)
+  var fed = 0, lastSig = {};
+
+  var LABEL = {
+    page: '🏠 Page', cat: '📂 Category', search: '🔍 Search', movie: '🎬 Movie page',
+    watch: '▶️ Watch Now', download: '📥 Download', trailer: '🎞 Trailer', share: '📤 Share',
+    comment: '💬 Comment', rate: '⭐ Rating', request: '📝 Movie request', report: '⚠️ Report',
+    list: '🔖 My List', adult: '🔞 Adult gate', account: '👤 Account', sub: '💎 Subscription',
+    contact: '📩 Contact form', tab: '👀 Tab', pwa: '📲 App install', paging: '📄 Page'
+  };
+
+  function clean(s, n) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().substring(0, n || 100); }
+  function movieTitle(key) {
+    try {
+      var m = (window.allData || []).filter(function (x) { return x && x._key === key; })[0];
+      if (m && m.title) return m.title;
+    } catch (e) {}
+    return (window._cvCurrentKey === key && window._cvCurrentTitle) ? window._cvCurrentTitle : '';
+  }
+
+  // Location (country/city) — ek hi baar per session, sessionStorage me cache
+  function ensureGeo() {
+    try {
+      if (window._cvGeo && window._cvGeo.country) return;
+      var c = sessionStorage.getItem('cv_geo');
+      if (c) { window._cvGeo = JSON.parse(c); return; }
+      fetch('https://ipwho.is/').then(function (r) { return r.json(); }).then(function (g) {
+        if (g && g.success !== false) {
+          window._cvGeo = { country: g.country || 'Unknown', city: g.city || 'Unknown' };
+          try { sessionStorage.setItem('cv_geo', JSON.stringify(window._cvGeo)); } catch (e) {}
+        }
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  /* type = LABEL ki key, detail = chhoti detail, presenceOnly = feed me mat likho */
+  window.cvAct = function (type, detail, presenceOnly) {
+    try {
+      if (typeof db === 'undefined' || !db) return;
+      detail = clean(detail, 100);
+      var now = Date.now(), sig = type + '|' + detail;
+      if (lastSig[sig] && now - lastSig[sig] < 5000) return;   // duplicate rok do
+      lastSig[sig] = now;
+      try { if (typeof cvStartOnlinePing === 'function') cvStartOnlinePing(); } catch (e0) {}
+      var text = (LABEL[type] || type) + (detail ? ': ' + detail : '');
+      if (typeof _cvSessionId !== 'undefined') {
+        db.ref('analytics/online/' + _cvSessionId).update({ act: text.substring(0, 120), actAt: now, ts: now }).catch(function () {});
+      }
+      if (presenceOnly || fed >= SESS_CAP) return;
+      fed++;
+      var g = window._cvGeo || {};
+      db.ref('analytics/activity').push({
+        sid: (typeof _cvSessionId !== 'undefined') ? _cvSessionId : 'x',
+        type: String(type).substring(0, 30),
+        d: detail,
+        ts: now,
+        country: g.country || null,
+        city: g.city || null,
+        device: (typeof cvGetDevice === 'function') ? cvGetDevice() : null
+      }).catch(function () {});
+    } catch (e) {}
+  };
+
+  function wrap(name, before, after) {
+    var f = window[name];
+    if (typeof f !== 'function' || f._cvAct) return;
+    var w = function () {
+      var self = this, args = arguments;
+      try { if (before) before.apply(self, args); } catch (e) {}
+      var res = f.apply(self, args);
+      try { if (after) after.apply(self, args); } catch (e2) {}
+      return res;
+    };
+    w._cvAct = true;
+    window[name] = w;
+  }
+
+  function install() {
+    // Movie page khulna
+    wrap('openModal', null, function (key) {
+      setTimeout(function () {
+        if (window._cvModalOpenKey === key) cvAct('movie', movieTitle(key) || key);
+      }, 400);
+    });
+    // Category / genre
+    wrap('cvApplyFilter', function (cat, isGenre) {
+      var c = (!cat || cat === 'all') ? 'Home' : ((typeof cvCategoryLabel === 'function') ? cvCategoryLabel(cat) : cat);
+      cvAct('cat', (isGenre ? 'Genre ' : '') + c);
+    });
+    wrap('cvApplyLangFilter', function (lang) { cvAct('cat', 'Language ' + (lang || 'All')); });
+    wrap('cvGoPage', function (page, fromPop) { if (!fromPop && page > 1) cvAct('paging', 'Page ' + page); });
+    // Watch / Download
+    wrap('cvTrackWatch', function (key) { cvAct('watch', movieTitle(key) || key); });
+    wrap('cvTrackDownload', function (q, keyOv, titleOv) {
+      var key = keyOv || window._cvCurrentKey;
+      cvAct('download', (q || '') + ' — ' + (titleOv || movieTitle(key) || key));
+    });
+    // Trailers / players
+    wrap('tmdbPlayTrailer', function (id, type, title) { cvAct('trailer', title); });
+    wrap('cvPlayComingSoon', function (m) { cvAct('trailer', 'Coming Soon: ' + (m && m.title)); });
+    // Share / copy / report / list
+    wrap('cvShareTo', function (type) { cvAct('share', type + ' — ' + (window._cvCurrentTitle || '')); });
+    wrap('cvCopyMovieLink', function () { cvAct('share', 'Copy link — ' + (window._cvCurrentTitle || '')); });
+    wrap('cvSubmitReport', function (reason) { cvAct('report', reason + ' — ' + (window._cvCurrentTitle || '')); });
+    wrap('cvToggleWatchlist', function () { cvAct('list', 'Toggle — ' + (window._cvCurrentTitle || '')); });
+    // Comment / rating / request / contact
+    wrap('submitComment', function () { cvAct('comment', 'Post — ' + (window._cvCurrentTitle || '')); });
+    wrap('submitRating', function (v) { cvAct('rate', v + '★ — ' + (window._cvCurrentTitle || '')); });
+    wrap('submitRequest', function () {
+      var t = document.getElementById('cv-req-title');
+      cvAct('request', t ? t.value : '');
+    });
+    wrap('cvSendContact', function () { cvAct('contact', 'Form submit'); });
+    // Adult gate / account / subscription
+    wrap('showAdultGate', function () { cvAct('adult', 'Gate khola'); });
+    wrap('cvSetAdultVerified', function () { cvAct('adult', 'Verified'); });
+    wrap('cvOpenAccountPanel', function () { cvAct('account', 'Panel khola'); });
+    wrap('openMyListModal', function () { cvAct('list', 'My List popup'); });
+    wrap('cvShowSubModal', function (cfg, user, mode) { cvAct('sub', 'Popup (' + (mode || '') + ')'); });
+  }
+
+  // Search — typing rukne ke 1.5s baad
+  function bindSearch() {
+    var t = null;
+    ['cv-search', 'cv-search-mobile'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (!el || el._cvActBound) return;
+      el._cvActBound = true;
+      el.addEventListener('input', function () {
+        clearTimeout(t);
+        var v = el.value;
+        t = setTimeout(function () { if (clean(v).length >= 2) cvAct('search', '"' + clean(v, 50) + '"'); }, 1500);
+      });
+    });
+  }
+
+  function start() {
+    install();
+    bindSearch();
+    ensureGeo();
+    // Pehli activity: page open (db ready hone ka intezar)
+    var tries = 0, iv = setInterval(function () {
+      tries++;
+      if (typeof db !== 'undefined' && db) {
+        clearInterval(iv);
+        var p = location.pathname;
+        cvAct('page', p === '/' ? 'Home' : p.replace(/^\/(category|genre|movie)\//, '$1: ').substring(0, 60));
+      } else if (tries > 60) clearInterval(iv);
+    }, 500);
+    document.addEventListener('visibilitychange', function () {
+      cvAct('tab', document.hidden ? 'Background me gaya' : 'Wapas aaya', true);
+    });
+    window.addEventListener('appinstalled', function () { cvAct('pwa', 'Install ho gaya'); });
+  }
+
+  // IIFE-defined functions (account/sub) ke liye thoda ruk kar wrap karo
+  if (document.readyState === 'complete') setTimeout(start, 800);
+  else window.addEventListener('load', function () { setTimeout(start, 800); });
+})();
 
 
