@@ -1,5 +1,3 @@
-/* === request tracker loader (index.html me tag ho ya na ho, ek hi baar load hoga) === */
-(function(){try{if(!document.querySelector('script[src*="request-status"]')){var _s=document.createElement('script');_s.src='/js/request-status.js?v=2';_s.defer=true;document.head.appendChild(_s);}}catch(e){}})();
 /* === script === */
 /* Sort time: admin edit pe updatedAt set hota hai => edited movie top par aati hai.
    addedAt (NEW badge / Today stats) change nahi hota. */
@@ -8245,9 +8243,7 @@ function submitRequest() {
   var name = (document.getElementById('cv-req-name').value || '').trim();
   var msg = document.getElementById('cv-req-msg');
   if (!title) { if(msg){msg.style.color='#e50914';msg.textContent='Movie title is required!';} return; }
-  var _rqRef = db.ref('requests').push({ title: title, year: year, name: name || 'Anonymous', ts: Date.now(), status: 'pending' });
-  try { if (window.cvTrackRequest) window.cvTrackRequest(_rqRef.key, title, year); } catch (_e) {}
-  _rqRef.then(function() {
+  db.ref('requests').push({ title: title, year: year, name: name || 'Anonymous', ts: Date.now(), status: 'pending' }).then(function() {
     document.getElementById('cv-req-title').value = '';
     document.getElementById('cv-req-year').value = '';
     document.getElementById('cv-req-name').value = '';
