@@ -1,3 +1,5 @@
+/* === request tracker loader (index.html me tag ho ya na ho, ek hi baar load hoga) === */
+(function(){try{if(!document.querySelector('script[src*="request-status"]')){var _s=document.createElement('script');_s.src='/js/request-status.js?v=2';_s.defer=true;document.head.appendChild(_s);}}catch(e){}})();
 /* === script === */
 /* Sort time: admin edit pe updatedAt set hota hai => edited movie top par aati hai.
    addedAt (NEW badge / Today stats) change nahi hota. */
