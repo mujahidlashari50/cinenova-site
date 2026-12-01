@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FAQ — CineNova</title>
+<meta name="description" content="Answers to common questions about CineNova: downloads, quality, Hindi dubbed movies, requests, broken links and more.">
+<link rel="canonical" href="https://www.cinenova.site/p/faq.html">
+<meta property="og:title" content="FAQ — CineNova">
+<meta property="og:description" content="Common questions about downloading and watching on CineNova.">
+<meta property="og:url" content="https://www.cinenova.site/p/faq.html">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[
+{"@type":"Question","name":"What is CineNova?","acceptedAnswer":{"@type":"Answer","text":"CineNova is a movie and web series website where you can find Hollywood, Bollywood, South Hindi dubbed, anime, K-Drama and web series with download and watch options."}},
+{"@type":"Question","name":"How do I download a movie?","acceptedAnswer":{"@type":"Answer","text":"Open the movie page, choose your preferred quality (480p, 720p or 1080p) and tap the download button. Wait for the timer to finish and your download link will appear."}},
+{"@type":"Question","name":"Do I need to create an account?","acceptedAnswer":{"@type":"Answer","text":"No. You can browse, watch and download without signing up."}},
+{"@type":"Question","name":"Which qualities and audio options are available?","acceptedAnswer":{"@type":"Answer","text":"Most titles are available in 480p, 720p and 1080p. Many have Hindi Dubbed, Dual Audio or original language audio. Available options are listed on each movie page."}},
+{"@type":"Question","name":"A download link is not working. What should I do?","acceptedAnswer":{"@type":"Answer","text":"Use the Report Issue button on the movie page. Our team checks reports and replaces broken links as soon as possible. You can also try another quality or server in the meantime."}},
+{"@type":"Question","name":"How can I request a movie or series?","acceptedAnswer":{"@type":"Answer","text":"Use the Request section on the site, enter the movie name and release year, and submit. Requested titles are added whenever they become available."}},
+{"@type":"Question","name":"How often is new content added?","acceptedAnswer":{"@type":"Answer","text":"New movies and episodes are added regularly. Check the Trending and Coming Soon sections to see what is new and what is next."}},
+{"@type":"Question","name":"Why is the video not playing or buffering?","acceptedAnswer":{"@type":"Answer","text":"Try a lower quality, check your internet connection, or refresh the page. If the problem continues, report the title using the Report Issue button."}},
+{"@type":"Question","name":"Is the site safe to use?","acceptedAnswer":{"@type":"Answer","text":"We do not ask for personal information or payments to download. Avoid clicking unknown pop-up ads and use an up-to-date browser."}},
+{"@type":"Question","name":"How can I contact CineNova?","acceptedAnswer":{"@type":"Answer","text":"Use the Contact form on the site for questions, copyright requests or feedback."}}
+]}
+</script>
+<style>
+:root{--bg:#0b0b12;--card:#15151f;--tx:#e8e8f0;--mut:#9a9ab0;--ac:#e50914;--bd:#262636}
+@media (prefers-color-scheme:light){:root{--bg:#f6f6fa;--card:#fff;--tx:#14141c;--mut:#5c5c70;--bd:#e2e2ec}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.6 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:20px 16px 60px}
+a.back{color:var(--ac);text-decoration:none;font-weight:600}
+h1{font-size:1.7rem;margin:14px 0 4px}p.sub{color:var(--mut);margin:0 0 20px}
+input{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font-size:1rem;margin-bottom:16px}
+details{background:var(--card);border:1px solid var(--bd);border-radius:12px;margin-bottom:10px;overflow:hidden}
+summary{cursor:pointer;padding:14px 16px;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:10px}
+summary::-webkit-details-marker{display:none}summary::after{content:"+";color:var(--ac);font-size:1.3rem;line-height:1}
+details[open] summary::after{content:"–"}details p{margin:0;padding:0 16px 16px;color:var(--mut)}
+.none{display:none;text-align:center;color:var(--mut);padding:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/">← CineNova</a>
+  <h1>Frequently Asked Questions</h1>
+  <p class="sub">Quick answers about downloads, quality, requests and more.</p>
+  <input id="q" type="search" placeholder="Search questions…" autocomplete="off">
+  <div id="list"></div>
+  <div class="none" id="none">No matching question. Try the Contact form.</div>
+</div>
+<script>
+(function(){
+  var data=JSON.parse(document.querySelector('script[type="application/ld+json"]').textContent).mainEntity;
+  var list=document.getElementById('list');
+  data.forEach(function(x){
+    var d=document.createElement('details');
+    var s=document.createElement('summary');s.textContent=x.name;
+    var p=document.createElement('p');p.textContent=x.acceptedAnswer.text;
+    d.appendChild(s);d.appendChild(p);list.appendChild(d);
+  });
+  document.getElementById('q').addEventListener('input',function(e){
+    var t=e.target.value.toLowerCase(),n=0;
+    [].forEach.call(list.children,function(d){
+      var ok=d.textContent.toLowerCase().indexOf(t)>-1;d.style.display=ok?'':'none';if(ok)n++;
+    });
+    document.getElementById('none').style.display=n?'none':'block';
+  });
+})();
+</script>
+</body>
+</html>
