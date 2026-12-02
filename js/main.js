@@ -1,3 +1,9 @@
+// === CORS + SPEED OPTIMIZATION ===
+// Paste yeh pura code (poora replace mat karna, sirf upar wala part)
+
+document.querySelectorAll('.post-card img').forEach(img => {
+  img.src = img.dataset.src;   // direct load
+});
 /* === script === */
 /* Sort time: admin edit pe updatedAt set hota hai => edited movie top par aati hai.
    addedAt (NEW badge / Today stats) change nahi hota. */
