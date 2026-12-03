@@ -1,10 +1,11 @@
-// === POSTER FIX FOR ALL BROWSERS ===
-// Poora yeh code replace kar do (purana code delete kar do)
+// === POSTER FORCE FIX FOR ALL BROWSERS ===
+// Poora yeh code replace kar do
 
 document.querySelectorAll('.post-card img').forEach(img => {
   img.src = img.dataset.src || img.getAttribute('data-src');
   img.loading = 'eager';
   img.decoding = 'async';
+  img.style.opacity = '1';
 });
 
 const observer = new IntersectionObserver((entries) => {
