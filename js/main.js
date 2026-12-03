@@ -1,24 +1,3 @@
-// === POSTER FORCE FIX FOR ALL BROWSERS ===
-// Poora yeh code replace kar do
-
-document.querySelectorAll('.post-card img').forEach(img => {
-  img.src = img.dataset.src || img.getAttribute('data-src');
-  img.loading = 'eager';
-  img.decoding = 'async';
-  img.style.opacity = '1';
-});
-
-const observer = new IntersectionObserver((entries) => {
-  entries.forEach(entry => {
-    if (entry.isIntersecting) {
-      const img = entry.target;
-      img.src = img.dataset.src;
-      observer.unobserve(img);
-    }
-  });
-}, { rootMargin: "300px" });
-
-document.querySelectorAll('img[data-src]').forEach(img => observer.observe(img));
 /* === script === */
 /* Sort time: admin edit pe updatedAt set hota hai => edited movie top par aati hai.
    addedAt (NEW badge / Today stats) change nahi hota. */
