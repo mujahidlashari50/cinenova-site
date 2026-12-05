@@ -9775,4 +9775,73 @@ function boot() {
   else window.addEventListener('load', function () { setTimeout(start, 800); });
 })();
 
+/* ═══════════════════════════════════════════════════════════════
+   CineNova — Plan expiry reminder (user ko site par)
+   Isko main.js ke BILKUL END me paste karein (cv-activity-tracker ke neeche).
+   Logged-in user ka plan 3 din ya kam me expire ho raha ho (ya 7 din
+   pehle expire ho chuka ho) to chhota sa "Renew" bar dikhta hai — din me ek hi baar.
+   ═══════════════════════════════════════════════════════════════ */
+(function () {
+  function today() { return new Date().toISOString().slice(0, 10); }
+
+  function showBar(text, user) {
+    if (document.getElementById('cv-sub-remind')) return;
+    var b = document.createElement('div');
+    b.id = 'cv-sub-remind';
+    b.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--bottom-nav-h,0px) + 14px);z-index:99990;'
+      + 'display:flex;align-items:center;gap:10px;max-width:min(94vw,460px);padding:10px 12px;border-radius:14px;'
+      + 'background:#1a1a1a;border:1px solid #e50914;box-shadow:0 10px 30px rgba(0,0,0,.6);color:#eee;font-size:0.82rem;font-family:inherit;';
+    var span = document.createElement('span');
+    span.style.flex = '1';
+    span.textContent = text;
+    var renew = document.createElement('button');
+    renew.type = 'button';
+    renew.textContent = 'Renew';
+    renew.style.cssText = 'background:#e50914;color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:800;cursor:pointer;';
+    renew.onclick = function () {
+      b.remove();
+      try { cvLoadSubSettings(function (cfg) { cvShowSubModal(cfg || { enabled: true, plans: {} }, user, 'subscribe'); }); } catch (e) {}
+    };
+    var x = document.createElement('button');
+    x.type = 'button';
+    x.textContent = '✕';
+    x.setAttribute('aria-label', 'Close');
+    x.style.cssText = 'background:transparent;border:0;color:#999;font-size:1.1rem;cursor:pointer;';
+    x.onclick = function () { b.remove(); };
+    b.appendChild(span); b.appendChild(renew); b.appendChild(x);
+    document.body.appendChild(b);
+    try { localStorage.setItem('cv_sub_rem_' + today(), '1'); } catch (e) {}
+  }
+
+  function check(user) {
+    try {
+      if (!user || typeof cvLoadSubSettings !== 'function' || typeof cvFetchUserSub !== 'function') return;
+      if (localStorage.getItem('cv_sub_rem_' + today())) return;
+      cvLoadSubSettings(function (cfg) {
+        if (!cfg || !cfg.enabled) return;
+        cvFetchUserSub(user.uid, function (sub) {
+          if (!sub || sub.status === 'revoked') return;
+          var exp = Number(sub.expiresAt || 0);
+          if (!exp) return;
+          var now = Date.now(), left = Math.ceil((exp - now) / 86400000);
+          if (exp > now && left <= 3) {
+            showBar('⏰ Aapka plan ' + (left <= 1 ? 'kal tak' : left + ' din me') + ' expire ho raha hai. Renew karein.', user);
+          } else if (exp <= now && now - exp <= 7 * 86400000) {
+            showBar('⚠️ Aapka plan expire ho chuka hai. Renew karke dobara watch/download karein.', user);
+          }
+        });
+      });
+    } catch (e) {}
+  }
+
+  function start() {
+    try {
+      cvEnsureFirebaseAuth(function () {
+        try { firebase.auth().onAuthStateChanged(function (u) { if (u) check(u); }); } catch (e) {}
+      });
+    } catch (e) {}
+  }
+  if (document.readyState === 'complete') setTimeout(start, 3500);
+  else window.addEventListener('load', function () { setTimeout(start, 3500); });
+})();
 
