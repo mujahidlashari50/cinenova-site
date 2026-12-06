@@ -754,7 +754,10 @@ function cvNormalizeCategory(raw) {
   if (c === 'hindi dubbed' || slug === 'hindi_dubbed' || compact === 'hindidubbed') return 'hindi_dubbed';
   if (c === 'dual audio' || slug === 'dual_audio' || compact === 'dualaudio') return 'dual_audio';
   if (c === 'south hindi' || c === 'south hindi dubbed' || slug === 'south_hindi') return 'south_hindi';
-  if (c === 'tamil/telugu' || c === 'tamil telugu' || slug === 'tamil_telugu') return 'tamil_telugu';
+  // Panel in sab ko South Hindi Dubbed me ginta hai — site bhi wahi kare (warna 671 posts gayab thin)
+  if (c === 'tamil/telugu' || c === 'tamil telugu' || slug === 'tamil_telugu' ||
+      slug === 'south' || slug === 'south_indian' || c === 'south indian' ||
+      slug === 'tamil' || slug === 'telugu' || slug === 'tollywood') return 'south_hindi';
   if (c === 'bollywood hindi' || slug === 'bollywood_hindi') return 'bollywood_hindi';
   if (c === 'anime hindi' || c === 'anime hindi dubbed' || slug === 'anime_hindi') return 'anime_hindi';
   if (c === 'web series' || c === 'web-series' || slug === 'webseries' || slug === 'web_series') return 'webseries';
@@ -1679,6 +1682,36 @@ function cvLoadCategoryData(val, isGenre) {
         });
       });
     } catch (eVar) {}
+
+    // CN-FIX2: Panel CAT_ALIASES wali saari spellings bhi query karo
+    // (jaise South Hindi ke liye 'south', 'tamil', 'telugu', 'tamil_telugu' — pehle sirf 4 posts aati thin)
+    try {
+      if (!isGenre) {
+        var _EXTRA = {
+          south_hindi: ['south','South','south_indian','South Indian','south indian','tamil_telugu','Tamil/Telugu','tamil/telugu','tamil telugu','tamil','Tamil','telugu','Telugu','tollywood','Tollywood'],
+          english_movies: ['hollywood','Hollywood','english','English'],
+          hindi_dubbed: ['hollywood_dubbed','Hollywood Dubbed','hollywood_hindi'],
+          bollywood_hindi: ['bollywood','Bollywood'],
+          anime_hindi: ['animation','Animation','animated','Animated','anime','Anime'],
+          animation_hindi_dubbed: ['animation','Animation'],
+          webseries_hindi: ['webseries','Webseries','web_series','web series','Web Series','web-series','Web-Series','series','Series'],
+          kdrama_hindi: ['kdrama','Kdrama','k-drama','K-Drama','k drama','K Drama']
+        };
+        var _seenX = {};
+        _seenX[String(val)] = 1;
+        (CV_CAT_ALIASES[val] || []).forEach(function(a) { _seenX[a] = 1; });
+        (_EXTRA[val] || []).forEach(function(v) {
+          if (_seenX[v]) return;
+          _seenX[v] = 1;
+          cvFetchByIndex(field, v, function(xItems) {
+            if (xItems && xItems.length && mergeItems(xItems)) {
+              if (typeof cvScheduleRender === 'function') cvScheduleRender(false);
+              else renderGrid(false);
+            }
+          });
+        });
+      }
+    } catch (eX) {}
 
     // 3) PERF: category click pe poori library load NA karo (ye hang ka main cause tha).
     // Indexed query + aliases kaafi hain. Full load sirf search / last-page pe.
@@ -2759,7 +2792,7 @@ function cvMbMatchCat(m, catKey) {
   var c = String(m.category || '').toLowerCase().replace(/[\s\-]+/g, '_');
   if (c === catKey) return true;
   if (catKey === 'bollywood_hindi' && (c === 'bollywood' || c === 'bollywood_hindi')) return true;
-  if (catKey === 'south_hindi' && (c === 'south_hindi' || c === 'tollywood' || c === 'south')) return true;
+  if (catKey === 'south_hindi' && (c === 'south_hindi' || c === 'tollywood' || c === 'south' || c === 'south_indian' || c === 'tamil' || c === 'telugu' || c === 'tamil_telugu')) return true;
   if (catKey === 'webseries_hindi' && (c === 'webseries' || c === 'webseries_hindi' || c === 'web_series')) return true;
   if (catKey === 'hindi_dubbed' && (c === 'hindi_dubbed' || c === 'hollywood_hindi')) return true;
   if (catKey === 'english_movies' && (c === 'english_movies' || c === 'hollywood' || c === 'english')) return true;
