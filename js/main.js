@@ -8751,12 +8751,12 @@ var _cvDefaultSEO = {
   desc:        'Download latest Bollywood, Hollywood Hindi dubbed & South Indian movies free in 480p, 720p, 1080p. Web series, dual audio & new releases daily on CineNova.site — direct links, no signup.',
   ogTitle:     'Free HD Movie Download 480p 720p 1080p | CineNova.site',
   ogDesc:      'Latest Bollywood, Hollywood Hindi dubbed & South movies free download. 480p 720p 1080p direct links. Updated daily.',
-  ogImage:     'https://i.ibb.co/YFLDLSzS/cinenova-icon-512.png',
+  ogImage:     'https://www.cinenova.site/og-image.png',
   ogUrl:       'https://www.cinenova.site/',
   ogType:      'website',
   twTitle:     'Free HD Movie Download | CineNova.site',
   twDesc:      'Bollywood, Hollywood Hindi dubbed & South movies free in HD. Direct download links daily.',
-  twImage:     'https://i.ibb.co/YFLDLSzS/cinenova-icon-512.png',
+  twImage:     'https://www.cinenova.site/og-image.png',
   canonical:   'https://www.cinenova.site/',
   robots:      'index, follow'
 };
