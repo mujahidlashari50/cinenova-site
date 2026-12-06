@@ -5244,12 +5244,13 @@ function openModal(key) {
   var btns = '';
   var _mkey = m._key || window._cvCurrentKey || '';
   var _pmEmbed = (typeof cnPlaymateEmbedUrl === 'function') ? cnPlaymateEmbedUrl(m) : '';
-  var _canWatch = !!(_pmEmbed || m.videoUrl || m.vlcUrl || m.vlcUrl2 || m.videoSourceUrl || m.dlSourceUrl ||
+  var _noWatch = cvIsNoWatchSource(m);
+  var _canWatch = !_noWatch && !!(_pmEmbed || m.videoUrl || m.vlcUrl || m.vlcUrl2 || m.videoSourceUrl || m.dlSourceUrl ||
     m.download480p || m.download720p || m.download1080p || m.download4k);
   if (_canWatch && _mkey) {
     btns += '<div class="cv-section-title">▶ Watch Online</div>';
     btns += '<button type="button" class="cv-dl-btn cv-dl-action-watch" onclick="cnGoToWatchWorker(\'' + escJs(_mkey) + '\',\'720p\')">▶ Watch Now</button>';
-  } else if (_pmEmbed) {
+  } else if (_pmEmbed && !_noWatch) {
     btns += '<div class="cv-section-title">▶ Watch Online</div>';
     btns += '<button type="button" class="cv-dl-btn cv-dl-action-watch" onclick="cnGatedPlayVideo(\'' + escJs(_pmEmbed) + '\',\'' + escJs(m.title||'Now Playing') + '\')">▶ Watch Now</button>';
   }
@@ -5352,7 +5353,9 @@ function openModal(key) {
             : (ep.playmateUrl || ('https://playmate.to/embed/' + ep.playmateId));
         }
       } catch (e) {}
-      if (epPm) {
+      if (cvIsNoWatchSource(m)) {
+        playBtn = '';
+      } else if (epPm) {
         playBtn = '<button class="cv-ep-btn" onclick="playVideo(\'' + escJs(epPm) + '\',\'' + escJs((m.title||'') + ' Ep ' + (ep.episode||(i+1))) + '\')">▶ Play</button>';
       } else if (_mkey && (ep.dl720 || ep.dl480 || ep.dl1080 || ep.download720p || ep.download480p || ep.download1080p || ep.vlcUrl || ep.videoUrl || ep.videoSourceUrl || ep.dlSourceUrl)) {
         var _es = String(ep.season || '1');
@@ -6398,6 +6401,25 @@ function cnWarmDownloads(movieKey, dlData) {
 // yahan seedha page navigate karte hain, VLC intent nahi.
 // Domain: https://www.cinenova.site (timer/ads same verified domain)
 // ══════════════════════════════════
+// ══════════════════════════════════
+// 9xFlix posts → Watch Now / Play button NAHI dikhana (sirf Download)
+// Panel se jo bhi field me 9xflix aaye (source/site/url) sab check hota hai.
+// ══════════════════════════════════
+function cvIsNoWatchSource(m) {
+  if (!m || typeof m !== 'object') return false;
+  var skip = { description:1, title:1, comments:1, cast:1, castList:1, thumbnail:1 };
+  var re = /9x\s*-?\s*flix/i;
+  try {
+    for (var k in m) {
+      if (!Object.prototype.hasOwnProperty.call(m, k) || skip[k]) continue;
+      var v = m[k];
+      if (typeof v === 'string') { if (re.test(v)) return true; }
+      else if (v && typeof v === 'object') { if (re.test(JSON.stringify(v))) return true; }
+    }
+  } catch (e) {}
+  return false;
+}
+
 var CN_PLAY_WORKER = 'https://www.cinenova.site';
 
 function cnPlayGoUrl(movieKey, quality, season, episode) {
