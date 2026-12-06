@@ -3562,17 +3562,13 @@ function cvBuildMotd() {
     } else if (d.movieId) {
       keys = [d.movieId];
     }
-    // Manual pick: show if keys exist AND (no date set, date is today, or explicitly enabled)
+    // SIRF panel me select ki hui movies dikhao (koi automatic pick nahi)
     if (keys.length) {
-      var dateOk = !d.manualDate || String(d.manualDate).substring(0, 10) === today;
-      var forceOn = d.enabled === true || d.enabled === 'true' || d.active === true || d.force === true;
-      if (dateOk || forceOn) {
-        cvMotdShowKeys(keys, d.rotateSec || 10);
-        return;
-      }
+      cvMotdShowKeys(keys, d.rotateSec || 10);
+      return;
     }
-    // Automatic: top downloads
-    cvMotdAutoPickAndShow();
+    // Kuch select nahi kiya → section hide
+    cvMotdHide();
   }
 
   // Live listener — admin change turant website pe reflect
@@ -3581,12 +3577,12 @@ function cvBuildMotd() {
     db.ref('motd').on('value', function(snap) {
       applySnap(snap);
     }, function() {
-      cvMotdAutoPickAndShow();
+      cvMotdHide();
     });
   } else {
     // already listening — one-shot refresh for initial paint
     db.ref('motd').once('value').then(applySnap).catch(function() {
-      cvMotdAutoPickAndShow();
+      cvMotdHide();
     });
   }
 }
@@ -8431,6 +8427,55 @@ function cvFallbackCopy(text) {
 document.getElementById('cv-share-sheet').addEventListener('click', function(e) {
   if (e.target === this) cvCloseShare();
 });
+
+// ══════════════════════════════════
+// POSTER FALLBACK — kuch browsers/ISP/adblock wsrv.nl ko block kar dete hain
+// (Chrome me chal jata hai, dusre browser me poster nahi aata).
+// Image fail ho to automatically: 1) original URL  2) images.weserv.nl mirror
+// Dono fail hon tab hi purana onerror (image hide) chalta hai.
+// ══════════════════════════════════
+(function cvPosterFallbackInit() {
+  if (window._cvPosterFbBound) return;
+  window._cvPosterFbBound = true;
+  function origFromWsrv(src) {
+    try {
+      var m = String(src).match(/[?&]url=([^&]+)/);
+      if (!m) return '';
+      var u = decodeURIComponent(m[1]);
+      if (/^\/\//.test(u)) u = 'https:' + u;
+      if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+      return u;
+    } catch (e) { return ''; }
+  }
+  document.addEventListener('error', function(e) {
+    var img = e.target;
+    if (!img || img.tagName !== 'IMG') return;
+    var src = img.currentSrc || img.src || '';
+    var step = parseInt(img.getAttribute('data-cvfb') || '0', 10);
+    var next = '';
+    if (/^https?:\/\/(wsrv\.nl|images\.weserv\.nl)\//i.test(src)) {
+      if (step === 0) {
+        next = origFromWsrv(src);
+        if (next) img.referrerPolicy = 'no-referrer';
+        else step = 1;
+      }
+      if (!next && step <= 1) {
+        // mirror domain (dusra domain — agar wsrv.nl blocked ho)
+        if (/^https?:\/\/wsrv\.nl\//i.test(src)) next = src.replace(/^https?:\/\/wsrv\.nl\//i, 'https://images.weserv.nl/');
+        step = 1;
+      }
+    } else if (step === 1 && img.getAttribute('data-cvfb-orig')) {
+      // original bhi fail → mirror try
+      next = img.getAttribute('data-cvfb-orig');
+    }
+    if (!next || next === src) return; // koi aur option nahi → purana onerror chalne do
+    if (step === 0) img.setAttribute('data-cvfb-orig', src.replace(/^https?:\/\/wsrv\.nl\//i, 'https://images.weserv.nl/'));
+    img.setAttribute('data-cvfb', String(step === 0 ? 1 : 2));
+    img.style.display = '';
+    e.stopImmediatePropagation(); // inline onerror (hide) abhi mat chalao
+    img.src = next;
+  }, true);
+})();
 
 function cvThumb(url) {
   if (!url) return '';
