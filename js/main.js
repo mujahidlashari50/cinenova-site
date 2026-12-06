@@ -1657,6 +1657,29 @@ function cvLoadCategoryData(val, isGenre) {
       });
     }
 
+    // 2b) CN-FIX: DB mein category/genre kabhi "south hindi", "South-Hindi",
+    // "SOUTH HINDI" jaisi spelling mein save hoti hai — exact match index query
+    // unhe miss kar deti thi (khaas kar purani posts jo bulk window se bahar hain).
+    try {
+      var _seenV = {};
+      _seenV[String(val)] = 1;
+      (!isGenre && CV_CAT_ALIASES[val] ? CV_CAT_ALIASES[val] : []).forEach(function(a) { _seenV[a] = 1; });
+      var _base = String(val);
+      var _sp = _base.replace(/_/g, ' ');
+      var _hy = _base.replace(/_/g, '-');
+      var _tc = function(x) { return x.replace(/\b[a-z]/g, function(c) { return c.toUpperCase(); }); };
+      [_sp, _hy, _tc(_sp), _tc(_hy), _base.toUpperCase(), _sp.toUpperCase()].forEach(function(v) {
+        if (!v || _seenV[v]) return;
+        _seenV[v] = 1;
+        cvFetchByIndex(field, v, function(vItems) {
+          if (vItems && vItems.length && mergeItems(vItems)) {
+            if (typeof cvScheduleRender === 'function') cvScheduleRender(false);
+            else renderGrid(false);
+          }
+        });
+      });
+    } catch (eVar) {}
+
     // 3) PERF: category click pe poori library load NA karo (ye hang ka main cause tha).
     // Indexed query + aliases kaafi hain. Full load sirf search / last-page pe.
   });
@@ -1796,21 +1819,51 @@ function cvBulkLoadAllMovies() {
       return;
     }
     var items = [];
+    var _bulkOldestKey = null; // CN-FIX: snapshot key order mein pehla = sabse purana
     snap.forEach(function(child) {
       var item = child.val();
       if (!item) return;
+      if (_bulkOldestKey === null) _bulkOldestKey = child.key;
       item._key = child.key;
       items.push(item);
     });
+    var _bulkRawCount = items.length;
     // Newest first (push keys chronological)
     items.sort(function(a, b) {
       var ta = cvSortTs(a), tb = cvSortTs(b);
       if (tb !== ta) return tb - ta;
       return (a._key < b._key) ? 1 : -1;
     });
+    // CN-FIX: pehle yahan allData = items se category query wali purani
+    // posts (jo last-4000 window se bahar thin) overwrite ho jati thin aur
+    // category mein posts kam dikhti thin. Ab pehle se load posts + category
+    // cache bhi merge hote hain.
+    try {
+      var _bk = {};
+      items.forEach(function(m) { _bk[m._key] = true; });
+      var _extra = [];
+      (allData || []).forEach(function(m) {
+        if (m && m._key && !_bk[m._key]) { _bk[m._key] = true; _extra.push(m); }
+      });
+      Object.keys(cvCategoryCache || {}).forEach(function(ck) {
+        (cvCategoryCache[ck] || []).forEach(function(m) {
+          if (m && m._key && !_bk[m._key]) { _bk[m._key] = true; _extra.push(m); }
+        });
+      });
+      if (_extra.length) {
+        items = items.concat(_extra);
+        items.sort(function(a, b) {
+          var ta = cvSortTs(a), tb = cvSortTs(b);
+          if (tb !== ta) return tb - ta;
+          return (a._key < b._key) ? 1 : -1;
+        });
+      }
+    } catch (eMerge) {}
     allData = items;
-    allLoaded = true;
-    lastFirebaseKey = items.length ? items[items.length - 1]._key : null;
+    // Agar bulk window poori bhar gayi (library is se badi hai) to allLoaded
+    // true mat karo — warna baqi purani posts kabhi load nahi hoti thin.
+    allLoaded = !(_bulkRawCount >= (typeof PAGE_SIZE_BULK !== 'undefined' ? PAGE_SIZE_BULK : 4000));
+    lastFirebaseKey = _bulkOldestKey || (items.length ? items[items.length - 1]._key : null);
     _cvCatIndex = null;
     _cvCatIndexLen = -1;
     try { if (typeof idbClear === 'function') idbClear(); } catch (eIdb) {}
@@ -4577,12 +4630,13 @@ function cvBuildFilteredList() {
         if (m.published === false) return false;
         return true;
       });
-      // still apply sort
-      try {
-        if (typeof cvInterleaveByCategory === 'function' && selCat === 'all') {
-          /* n/a */
-        }
-      } catch (e) {}
+      // CN-FIX: category list bhi newest-first sort ho (merge hui purani posts
+      // allData ke end mein append hoti hain, isliye pehle unsorted dikhti thin)
+      cvFilteredList.sort(function(a, b) {
+        var ta = cvSortTs(a), tb = cvSortTs(b);
+        if (tb !== ta) return tb - ta;
+        return String(b._key || '').localeCompare(String(a._key || ''));
+      });
       return;
     }
   }
@@ -4672,8 +4726,8 @@ function cvBuildFilteredList() {
       if (sb !== sa) return sb - sa;
       return (cvSortTs(b) - cvSortTs(a));
     });
-  } else if (selCat === 'all') {
-    // HOME: hamesha NEWEST pehle (addedAt). Mix interleave hata diya —
+  } else {
+    // HOME + category/genre: hamesha NEWEST pehle (addedAt). Mix interleave hata diya —
     // warna nayi uploads top pe nahi dikhti thin.
     cvFilteredList.sort(function(a, b) {
       var ta = cvSortTs(a), tb = cvSortTs(b);
