@@ -6488,8 +6488,30 @@ function cnWarmDownloads(movieKey, dlData) {
 // 9xFlix posts → Watch Now / Play button NAHI dikhana (sirf Download)
 // Panel se jo bhi field me 9xflix aaye (source/site/url) sab check hota hai.
 // ══════════════════════════════════
+// ══════════════════════════════════
+// Mp4Moviez se import hui posts → Watch Now / Play NAHI (sirf Download).
+// Sirf source / URL wali fields check hoti hain (seo, description, tags nahi).
+// HDFun ka domain mp4moviezhd.click alag site hai — usay yahan nahi ginte.
+// ══════════════════════════════════
+function cvIsMp4moviezPost(m) {
+  if (!m || typeof m !== 'object') return false;
+  var re = /mp4\s*-?\s*moviez(?!\s*-?\s*hd)/i;
+  var keyRe = /(source|site|origin|url|link|download|video|vlc|episodes)/i;
+  var skipRe = /^(seo|description|title|comments|cast|castlist|thumbnail|poster|keywords|tags)/i;
+  try {
+    for (var k in m) {
+      if (!Object.prototype.hasOwnProperty.call(m, k) || skipRe.test(k) || !keyRe.test(k)) continue;
+      var v = m[k];
+      if (typeof v === 'string') { if (re.test(v)) return true; }
+      else if (v && typeof v === 'object') { if (re.test(JSON.stringify(v))) return true; }
+    }
+  } catch (e) {}
+  return false;
+}
+
 function cvIsNoWatchSource(m) {
   if (!m || typeof m !== 'object') return false;
+  if (cvIsMp4moviezPost(m)) return true;
   var skip = { description:1, title:1, comments:1, cast:1, castList:1, thumbnail:1 };
   var re = /9x\s*-?\s*flix/i;
   try {
